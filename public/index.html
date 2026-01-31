@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#121212">
+    <title>Bed Controller</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/styles.css">
+    <link rel="manifest" href="/manifest.json">
+</head>
+
+<body>
+    <!-- Login Screen -->
+    <div id="loginScreen" class="login-screen">
+        <div class="login-logo">
+            <svg viewBox="0 0 24 24">
+                <path
+                    d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 14.5c-2.49 0-4.5-2.01-4.5-4.5S9.51 7.5 12 7.5s4.5 2.01 4.5 4.5-2.01 4.5-4.5 4.5zm0-5.5c-.55 0-1 .45-1 1s.45 1 1 1 1-.45 1-1-.45-1-1-1z" />
+            </svg>
+            <span class="login-title">Bed Controller</span>
+        </div>
+        <p class="login-subtitle">Controlla la musica dal tuo letto</p>
+        <div id="loginStatus" class="login-status"></div>
+        <a href="/login" class="login-btn">
+            <svg viewBox="0 0 24 24">
+                <path
+                    d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+            </svg>
+            Accedi con Spotify
+        </a>
+    </div>
+
+    <!-- Main App -->
+    <div id="app" class="app">
+        <!-- Compact Header -->
+        <header class="header">
+            <div id="deviceSelector" class="device-selector">
+                <svg id="deviceIcon" class="device-icon" viewBox="0 0 24 24">
+                    <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+                </svg>
+                <span id="currentDeviceName" class="device-name">Dispositivo</span>
+                <svg class="chevron" viewBox="0 0 24 24">
+                    <path d="M7 10l5 5 5-5z" />
+                </svg>
+            </div>
+            <nav class="nav-tabs">
+                <button class="nav-tab active" data-tab="playing">Player</button>
+                <button class="nav-tab" data-tab="search">Cerca</button>
+                <button class="nav-tab" data-tab="library">Libreria</button>
+            </nav>
+        </header>
+
+        <!-- Content -->
+        <main class="content">
+            <!-- Now Playing Tab -->
+            <div id="tab-playing" class="tab-content active">
+                <div class="player-card">
+                    <div class="player-main">
+                        <div class="player-left">
+                            <div class="track-info">
+                                <h1 id="trackTitle" class="track-title">Nessuna traccia</h1>
+                                <p id="trackArtist" class="track-artist">Seleziona qualcosa</p>
+                            </div>
+                            <div class="progress-section">
+                                <div id="progressBar" class="progress-bar">
+                                    <div id="progressFill" class="progress-fill"></div>
+                                    <div id="progressHandle" class="progress-handle"></div>
+                                </div>
+                                <div class="progress-time">
+                                    <span id="currentTime">0:00</span>
+                                    <span id="totalTime">0:00</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="player-right">
+                            <div id="albumArtContainer" class="album-art-container">
+                                <img id="albumArt" class="album-art" src="" alt="">
+                                <div id="albumPlaceholder" class="album-art-placeholder">
+                                    <svg viewBox="0 0 24 24">
+                                        <path
+                                            d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="player-controls">
+                        <button id="shuffleBtn" class="control-btn small" aria-label="Shuffle">
+                            <svg viewBox="0 0 24 24">
+                                <path
+                                    d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z" />
+                            </svg>
+                        </button>
+                        <button id="prevBtn" class="control-btn" aria-label="Previous">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+                            </svg>
+                        </button>
+                        <button id="playBtn" class="control-btn play-btn" aria-label="Play">
+                            <svg id="playIcon" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z" />
+                            </svg>
+                        </button>
+                        <button id="nextBtn" class="control-btn" aria-label="Next">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                            </svg>
+                        </button>
+                        <button id="repeatBtn" class="control-btn small" aria-label="Repeat">
+                            <svg id="repeatIcon" viewBox="0 0 24 24">
+                                <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="player-bottom">
+                        <button id="likeBtn" class="control-btn like-btn" aria-label="Like">
+                            <svg id="likeIcon" viewBox="0 0 24 24">
+                                <path
+                                    d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z" />
+                            </svg>
+                        </button>
+                        <div class="volume-section">
+                            <svg class="volume-icon" viewBox="0 0 24 24">
+                                <path
+                                    d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+                            </svg>
+                            <div id="volumeSlider" class="volume-bar">
+                                <div id="volumeFill" class="volume-fill"></div>
+                                <div id="volumeHandle" class="volume-handle"></div>
+                            </div>
+                        </div>
+                        <button id="addToPlaylistBtn" class="control-btn add-btn" aria-label="Add to playlist">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search Tab -->
+            <div id="tab-search" class="tab-content">
+                <div class="search-container">
+                    <div class="search-box" id="searchBox">
+                        <svg viewBox="0 0 24 24">
+                            <path
+                                d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                        </svg>
+                        <input type="text" id="searchInput" class="search-input"
+                            placeholder="Cerca brani, artisti, album..." autocomplete="off">
+                        <button id="keyboardBtn" class="keyboard-btn" aria-label="Keyboard">
+                            <svg viewBox="0 0 24 24">
+                                <path
+                                    d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="searchFilters" class="filter-tabs">
+                        <button class="filter-tab active" data-filter="all">Tutto</button>
+                        <button class="filter-tab" data-filter="track">Brani</button>
+                        <button class="filter-tab" data-filter="artist">Artisti</button>
+                        <button class="filter-tab" data-filter="album">Album</button>
+                        <button class="filter-tab" data-filter="playlist">Playlist</button>
+                    </div>
+                    <div id="searchResults" class="search-results">
+                        <div class="empty-state">
+                            <svg viewBox="0 0 24 24">
+                                <path
+                                    d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                            </svg>
+                            <span>Cerca la tua musica preferita</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Library Tab -->
+            <div id="tab-library" class="tab-content">
+                <div class="library-container">
+                    <div class="library-header">
+                        <h2 class="library-title">La tua libreria</h2>
+                    </div>
+                    <div id="libraryFilters" class="filter-tabs">
+                        <button class="filter-tab active" data-filter="all">Tutto</button>
+                        <button class="filter-tab" data-filter="playlist">Playlist</button>
+                        <button class="filter-tab" data-filter="album">Album</button>
+                        <button class="filter-tab" data-filter="artist">Artisti</button>
+                    </div>
+                    <div class="search-box library-search" id="librarySearchBox">
+                        <svg viewBox="0 0 24 24">
+                            <path
+                                d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                        </svg>
+                        <input type="text" id="librarySearchInput" class="search-input"
+                            placeholder="Cerca nella libreria..." autocomplete="off">
+                        <button id="libraryKeyboardBtn" class="keyboard-btn" aria-label="Keyboard">
+                            <svg viewBox="0 0 24 24">
+                                <path
+                                    d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="libraryList" class="library-list">
+                        <div class="loading">
+                            <div class="spinner"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Device Modal -->
+    <div id="deviceModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>Seleziona dispositivo</span>
+                <button id="modalClose" class="modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <div id="deviceList" class="device-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Playlist Detail Modal -->
+    <div id="playlistDetailModal" class="modal-overlay">
+        <div class="modal playlist-detail-modal">
+            <div class="modal-header">
+                <button id="playlistDetailBack" class="modal-back">←</button>
+                <span id="playlistDetailTitle">Playlist</span>
+                <button id="playlistDetailClose" class="modal-close">✕</button>
+            </div>
+            <div class="playlist-detail-header">
+                <img id="playlistDetailImg" class="playlist-detail-img" src="" alt="">
+                <div class="playlist-detail-info">
+                    <div id="playlistDetailName" class="playlist-detail-name"></div>
+                    <div id="playlistDetailMeta" class="playlist-detail-meta"></div>
+                </div>
+            </div>
+            <div class="playlist-detail-controls">
+                <button id="playlistShuffleBtn" class="playlist-action-btn shuffle-btn">
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z" />
+                    </svg>
+                    Shuffle
+                </button>
+                <button id="playlistPlayAllBtn" class="playlist-action-btn play-all-btn">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z" />
+                    </svg>
+                    Riproduci
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="playlistTrackList" class="playlist-track-list">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add to Playlist Modal -->
+    <div id="playlistModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>Aggiungi a playlist</span>
+                <button id="playlistModalClose" class="modal-close">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="search-box modal-search">
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
+                    </svg>
+                    <input type="text" id="playlistSearchInput" class="search-input" placeholder="Cerca playlist...">
+                </div>
+                <div id="playlistSelectList" class="playlist-select-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- On-Screen Keyboard -->
+    <div id="keyboard" class="keyboard hidden">
+        <div class="keyboard-row">
+            <button class="key" data-key="q">q</button>
+            <button class="key" data-key="w">w</button>
+            <button class="key" data-key="e">e</button>
+            <button class="key" data-key="r">r</button>
+            <button class="key" data-key="t">t</button>
+            <button class="key" data-key="y">y</button>
+            <button class="key" data-key="u">u</button>
+            <button class="key" data-key="i">i</button>
+            <button class="key" data-key="o">o</button>
+            <button class="key" data-key="p">p</button>
+        </div>
+        <div class="keyboard-row">
+            <button class="key" data-key="a">a</button>
+            <button class="key" data-key="s">s</button>
+            <button class="key" data-key="d">d</button>
+            <button class="key" data-key="f">f</button>
+            <button class="key" data-key="g">g</button>
+            <button class="key" data-key="h">h</button>
+            <button class="key" data-key="j">j</button>
+            <button class="key" data-key="k">k</button>
+            <button class="key" data-key="l">l</button>
+        </div>
+        <div class="keyboard-row">
+            <button class="key key-shift" data-key="shift">⇧</button>
+            <button class="key" data-key="z">z</button>
+            <button class="key" data-key="x">x</button>
+            <button class="key" data-key="c">c</button>
+            <button class="key" data-key="v">v</button>
+            <button class="key" data-key="b">b</button>
+            <button class="key" data-key="n">n</button>
+            <button class="key" data-key="m">m</button>
+            <button class="key key-backspace" data-key="backspace">⌫</button>
+        </div>
+        <div class="keyboard-row">
+            <button class="key key-space" data-key=" ">spazio</button>
+            <button class="key key-done" data-key="done">Fatto</button>
+        </div>
+    </div>
+
+    <!-- Context Menu -->
+    <div id="contextMenu" class="context-menu">
+        <button class="context-item" data-action="play">
+            <svg viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+            </svg>
+            <span>Riproduci</span>
+        </button>
+        <button class="context-item" data-action="queue">
+            <svg viewBox="0 0 24 24">
+                <path
+                    d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z" />
+            </svg>
+            <span>Aggiungi alla coda</span>
+        </button>
+        <button class="context-item" data-action="addToPlaylist">
+            <svg viewBox="0 0 24 24">
+                <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+            </svg>
+            <span>Aggiungi a playlist</span>
+        </button>
+        <button class="context-item" data-action="like">
+            <svg viewBox="0 0 24 24">
+                <path
+                    d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3z" />
+            </svg>
+            <span>Aggiungi ai preferiti</span>
+        </button>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast"></div>
+
+    <script src="/js/app.js"></script>
+</body>
+
+</html>
