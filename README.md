@@ -1,4 +1,4 @@
-# 🎵 Spotify Bed Controller v3.0
+# 🎵 Sonify v1.1
 
 Controller touch per Spotify + Sonos ottimizzato per Raspberry Pi con schermo 480x320.
 **Responsive**: funziona anche su tablet, desktop e altri dispositivi.
@@ -41,7 +41,7 @@ Controller touch per Spotify + Sonos ottimizzato per Raspberry Pi con schermo 48
 ### 2. Configura il Bed Controller
 
 ```bash
-cd spotify-bed-controller
+cd sonify
 
 # Crea il file .env
 cp .env.example .env
@@ -58,7 +58,7 @@ PORT=3000
 REDIRECT_URI=http://127.0.0.1:3000/callback
 ```
 
-> ⚠️ **Nota**: Non è più necessario `SONOS_API_URL` - i Sonos vengono scoperti automaticamente!
+
 
 ### 3. Installa e Avvia
 
@@ -78,7 +78,7 @@ npm start
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                    Bed Controller v3.0                       │
+│                    Sonify v1.1                       │
 │                    (porta 3000)                              │
 ├─────────────────────────────────────────────────────────────┤
 │                                                              │
@@ -87,7 +87,7 @@ npm start
 │    ▼                    ▼    ▼                  ▼           │
 │ ┌──────────┐    ┌───────────────┐    ┌──────────────┐      │
 │ │ Spotify  │    │ @svrooij/sonos│    │  Unified     │      │
-│ │   API    │    │ (integrato)   │    │  /api/play   │      │
+│ │   API    │    │          │    │  /api/play   │      │
 │ │          │    │               │    │              │      │
 │ │ • Search │    │ • Discovery   │    │ Decide se    │      │
 │ │ • Playlst│    │ • Play/Pause  │    │ usare Sonos  │      │
@@ -104,9 +104,9 @@ npm start
 └─────────────────────────────────────────────────────────────┘
 ```
 
-**Un solo processo Node.js gestisce tutto!** ✨
+**Un solo processo Node.js gestisce tutto!** 
 
-## 📱 Installazione su Raspberry Pi
+## Installazione su Raspberry Pi
 
 ### 1. Setup base
 
@@ -127,8 +127,8 @@ sudo apt install -y git
 ```bash
 cd ~
 # Clona o copia il progetto
-git clone <your-repo-url> spotify-bed-controller
-cd spotify-bed-controller
+git clone <your-repo-url> sonify
+cd sonify
 
 # Configura
 cp .env.example .env
@@ -143,7 +143,7 @@ npm install
 Crea il servizio:
 
 ```bash
-sudo nano /etc/systemd/system/bed-controller.service
+sudo nano /etc/systemd/system/sonify.service
 ```
 
 ```ini
@@ -152,8 +152,8 @@ Description=Spotify Bed Controller
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/node /home/pi/spotify-bed-controller/server.js
-WorkingDirectory=/home/pi/spotify-bed-controller
+ExecStart=/usr/bin/node /home/pi/sonify/server.js
+WorkingDirectory=/home/pi/sonify
 User=pi
 Restart=always
 RestartSec=10
@@ -167,15 +167,15 @@ Attiva il servizio:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable bed-controller
-sudo systemctl start bed-controller
+sudo systemctl enable sonify
+sudo systemctl start sonify
 ```
 
 ### 4. Kiosk mode
 
 ```bash
 # Installa Chromium se non presente
-sudo apt install -y chromium-browser
+sudo apt install -y chromium
 
 # Configura autostart
 mkdir -p ~/.config/autostart
@@ -186,7 +186,7 @@ nano ~/.config/autostart/kiosk.desktop
 [Desktop Entry]
 Type=Application
 Name=Bed Controller Kiosk
-Exec=chromium-browser --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-restore-session-state http://127.0.0.1:3000
+Exec=chromium --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --disable-restore-session-state http://127.0.0.1:3000
 ```
 
 ### 5. Rotazione schermo (se necessario)
@@ -219,7 +219,7 @@ xserver-command=X -s 0 -dpms
 
 - Assicurati che il Raspberry Pi sia sulla stessa rete dei Sonos (stessa subnet)
 - Verifica che non ci siano firewall che bloccano il discovery multicast
-- Riavvia il controller: `sudo systemctl restart bed-controller`
+- Riavvia il controller: `sudo systemctl restart sonify`
 
 ### Errori 403 su Spotify
 
@@ -235,10 +235,10 @@ Se non appare, potrebbe essere un brano locale senza albumArtUri.
 
 ```bash
 # Verifica che il server stia girando
-sudo systemctl status bed-controller
+sudo systemctl status sonify
 
 # Vedi i log
-sudo journalctl -u bed-controller -f
+sudo journalctl -u sonify -f
 
 # Health check
 curl http://127.0.0.1:3000/api/health
@@ -247,7 +247,7 @@ curl http://127.0.0.1:3000/api/health
 ## 📁 Struttura
 
 ```
-spotify-bed-controller/
+sonify/
 ├── server.js              # Backend Express con Sonos integrato
 ├── lib/
 │   └── sonos-service.js   # Modulo gestione Sonos nativo
@@ -312,7 +312,7 @@ Se stai migrando dalla versione 2.0:
 
 5. **Riavvia**:
    ```bash
-   sudo systemctl restart bed-controller
+   sudo systemctl restart sonify
    ```
 
 ## 📐 Responsive Breakpoints

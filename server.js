@@ -42,6 +42,27 @@ let spotifyTokens = {
     expires_at: null
 };
 
+// Track metadata cache to reduce API calls (key: trackId, value: {data, timestamp})
+const trackMetadataCache = new Map();
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+function getCachedTrack(trackId) {
+    const cached = trackMetadataCache.get(trackId);
+    if (cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
+        return cached.data;
+    }
+    return null;
+}
+
+function setCachedTrack(trackId, data) {
+    // Limit cache size to prevent memory issues
+    if (trackMetadataCache.size > 100) {
+        const firstKey = trackMetadataCache.keys().next().value;
+        trackMetadataCache.delete(firstKey);
+    }
+    trackMetadataCache.set(trackId, { data, timestamp: Date.now() });
+}
+
 // Middleware
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -489,25 +510,40 @@ app.get('/api/playback/:deviceType/:deviceId', async (req, res) => {
                     const match = trackUri.match(/spotify:track:([a-zA-Z0-9]+)/);
                     if (match && match[1] && spotifyTokens.access_token) {
                         trackId = match[1];
-                        try {
-                            log('🎵 Fetching Spotify track metadata for:', trackId);
-                            const response = await fetch(`https://api.spotify.com/v1/tracks/${trackId}`, {
-                                headers: {
-                                    'Authorization': `Bearer ${spotifyTokens.access_token}`
-                                }
-                            });
 
-                            if (response.ok) {
-                                const trackData = await response.json();
-                                title = trackData.name || title;
-                                artist = trackData.artists?.map(a => a.name).join(', ') || artist;
-                                album = trackData.album?.name || album;
-                                albumArt = trackData.album?.images?.[0]?.url || albumArt;
-                                duration = trackData.duration_ms || duration;
-                                log('✅ Got Spotify metadata:', title, '-', artist);
+                        // Check cache first
+                        const cachedData = getCachedTrack(trackId);
+                        if (cachedData) {
+                            title = cachedData.name || title;
+                            artist = cachedData.artist || artist;
+                            album = cachedData.album || album;
+                            albumArt = cachedData.albumArt || albumArt;
+                            duration = cachedData.duration || duration;
+                        } else {
+                            // Fetch from Spotify API
+                            try {
+                                log('🎵 Fetching Spotify track metadata for:', trackId);
+                                const response = await fetch(`https://api.spotify.com/v1/tracks/${trackId}`, {
+                                    headers: {
+                                        'Authorization': `Bearer ${spotifyTokens.access_token}`
+                                    }
+                                });
+
+                                if (response.ok) {
+                                    const trackData = await response.json();
+                                    title = trackData.name || title;
+                                    artist = trackData.artists?.map(a => a.name).join(', ') || artist;
+                                    album = trackData.album?.name || album;
+                                    albumArt = trackData.album?.images?.[0]?.url || albumArt;
+                                    duration = trackData.duration_ms || duration;
+
+                                    // Cache the result
+                                    setCachedTrack(trackId, { name: title, artist, album, albumArt, duration });
+                                    log('✅ Cached Spotify metadata:', title, '-', artist);
+                                }
+                            } catch (spotifyErr) {
+                                console.error('Failed to fetch Spotify track metadata:', spotifyErr.message);
                             }
-                        } catch (spotifyErr) {
-                            console.error('Failed to fetch Spotify track metadata:', spotifyErr.message);
                         }
                     }
                 }
@@ -717,7 +753,7 @@ async function startServer() {
     app.listen(PORT, () => {
         console.log(`
 ╔════════════════════════════════════════════════════════════════╗
-║   🎵 Spotify Bed Controller v3.0                               ║
+║   Sonify v1.1                               ║
 ║   Server: http://127.0.0.1:${PORT}                                ║
 ║   Sonos: ${sonosService.isReady() ? '✅ ' + sonosService.getDeviceCount() + ' device(s)' : '⏳ Discovering...'}                                       ║
 ╚════════════════════════════════════════════════════════════════╝

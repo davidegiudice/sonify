@@ -23,6 +23,7 @@
             track: null,
             isLiked: false
         },
+        ignorePollingUntil: 0,
         pollingInterval: null,
         // Search state
         searchResults: {
@@ -135,6 +136,8 @@
         dom.playlistDetailImg = document.getElementById('playlistDetailImg');
         dom.playlistDetailName = document.getElementById('playlistDetailName');
         dom.playlistDetailMeta = document.getElementById('playlistDetailMeta');
+        // Map owner to meta element since specific owner element doesn't exist
+        dom.playlistDetailOwner = dom.playlistDetailMeta;
         dom.playlistShuffleBtn = document.getElementById('playlistShuffleBtn');
         dom.playlistPlayAllBtn = document.getElementById('playlistPlayAllBtn');
         dom.playlistTrackList = document.getElementById('playlistTrackList');
@@ -291,7 +294,7 @@
         loadLibrary();
         loadUserPlaylists();
 
-        state.pollingInterval = setInterval(pollPlaybackState, 2000);
+        state.pollingInterval = setInterval(pollPlaybackState, 3000);
     }
 
     // ============================================
@@ -386,7 +389,9 @@
         const deviceId = type === 'sonos' ? state.currentDevice.name : state.currentDevice.id;
         const data = await api('/api/playback/' + type + '/' + encodeURIComponent(deviceId));
 
-        if (data) {
+        // Skip update if we are in the "ignore window" after user interaction
+        // This prevents the UI from flipping back to old state due to API latency
+        if (data && Date.now() > state.ignorePollingUntil) {
             updatePlaybackUI(data);
         }
     }
@@ -490,21 +495,42 @@
             return;
         }
 
+        // Optimistic UI update for immediate feedback
+        const wasPlaying = state.playback.isPlaying;
+        state.playback.isPlaying = !wasPlaying;
+
+        // Block polling updates for 2.5s to prevent flip-flopping due to latency
+        state.ignorePollingUntil = Date.now() + 2500;
+
+        // Update play icon immediately
+        dom.playIcon.innerHTML = state.playback.isPlaying
+            ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+            : '<path d="M8 5v14l11-7z"/>';
+
         const type = state.currentDevice.type;
         const name = state.currentDevice.name;
 
-        if (type === 'sonos') {
-            const endpoint = state.playback.isPlaying ? 'pause' : 'play';
-            await api('/api/sonos/' + encodeURIComponent(name) + '/' + endpoint, { method: 'POST' });
-        } else {
-            if (state.playback.isPlaying) {
-                await api('/api/spotify/me/player/pause', { method: 'PUT' });
+        try {
+            if (type === 'sonos') {
+                const endpoint = wasPlaying ? 'pause' : 'play';
+                await api('/api/sonos/' + encodeURIComponent(name) + '/' + endpoint, { method: 'POST' });
             } else {
-                await api('/api/spotify/me/player/play', { method: 'PUT' });
+                if (wasPlaying) {
+                    await api('/api/spotify/me/player/pause', { method: 'PUT' });
+                } else {
+                    await api('/api/spotify/me/player/play', { method: 'PUT' });
+                }
             }
+        } catch (err) {
+            // Revert on error
+            state.ignorePollingUntil = 0; // Resume polling immediately on error
+            state.playback.isPlaying = wasPlaying;
+            dom.playIcon.innerHTML = state.playback.isPlaying
+                ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+                : '<path d="M8 5v14l11-7z"/>';
         }
 
-        setTimeout(pollPlaybackState, 250);
+        // No explicit timeout needed, normal polling will resume after ignorePollingUntil
     }
 
     async function nextTrack() {
@@ -1024,14 +1050,25 @@
                 state.home.topTracks = (tracksData.items || []).filter(t => t !== null);
             }
 
-            // Get recommendations based on top artists (if available)
+            // Get related playlists based on top artist (Recommendations API is deprecated)
             if (state.home.topArtists.length > 0) {
-                const seedArtists = state.home.topArtists.slice(0, 5).map(a => a.id).join(',');
-                const recsRes = await fetch(`/api/spotify/recommendations?seed_artists=${seedArtists}&limit=10`);
-                if (recsRes.ok) {
-                    const recsData = await recsRes.json();
-                    state.home.recommendations = (recsData.tracks || []).filter(t => t !== null);
+                const seedArtist = state.home.topArtists[0];
+                try {
+                    // Search for playlists related to the top artist
+                    const searchRes = await fetch(`/api/spotify/search?q=${encodeURIComponent(seedArtist.name)}&type=playlist&limit=10`);
+                    if (searchRes.ok) {
+                        const searchData = await searchRes.json();
+                        // Filter nulls and ensure we have images
+                        state.home.recommendations = (searchData.playlists?.items || [])
+                            .filter(p => p !== null && p.images && p.images.length > 0);
+                        state.home.recommendationsType = 'playlist'; // Flag to handle rendering
+                    }
+                } catch (e) {
+                    console.error('Error fetching related playlists:', e);
+                    state.home.recommendations = [];
                 }
+            } else {
+                state.home.recommendations = [];
             }
 
             state.home.loaded = true;
@@ -1079,21 +1116,45 @@
             html += '</div></div>';
         }
 
-        // Recommendations section
-        if (state.home.recommendations && state.home.recommendations.length > 0) {
-            html += '<div class="home-section">';
-            html += '<div class="home-section-title">Consigliati per te</div>';
-            html += '<div class="home-scroll-container">';
-            state.home.recommendations.forEach(function (track) {
-                const img = track.album?.images?.[0]?.url || '';
-                const artist = track.artists && track.artists[0] ? track.artists[0].name : '';
-                html += '<div class="home-card" data-uri="' + track.uri + '" data-track="true">' +
-                    '<img class="home-card-img" src="' + img + '" alt="">' +
-                    '<div class="home-card-name">' + escapeHtml(track.name) + '</div>' +
-                    '<div class="home-card-sub">' + escapeHtml(artist) + '</div>' +
-                    '</div>';
-            });
-            html += '</div></div>';
+        // Recommendations / Related Playlists
+        if (state.home.recommendations.length > 0) {
+            html += `
+                <div class="home-section">
+                    <div class="home-section-title">Consigliati per te</div>
+                    <div class="home-scroll-container">
+            `;
+
+            if (state.home.recommendationsType === 'playlist') {
+                // Render Playlists
+                state.home.recommendations.forEach(playlist => {
+                    const image = playlist.images[0]?.url || 'assets/default-art.png';
+                    const owner = playlist.owner?.display_name || 'Spotify';
+                    html += `
+                        <div class="home-card" onclick="openPlaylistDetail('${playlist.uri}')">
+                            <img src="${image}" class="home-card-img" loading="lazy">
+                            <div class="home-card-name">${playlist.name}</div>
+                            <div class="home-card-desc">Di ${owner}</div>
+                        </div>
+                    `;
+                });
+            } else {
+                // Fallback for Tracks (legacy or if we switch back)
+                state.home.recommendations.forEach(track => {
+                    const image = track.album.images[0]?.url || 'assets/default-art.png';
+                    html += `
+                        <div class="home-card" onclick="playSpotify('spotify:track:${track.id}')">
+                            <img src="${image}" class="home-card-img" loading="lazy">
+                            <div class="home-card-name">${track.name}</div>
+                            <div class="home-card-desc">${track.artists[0].name}</div>
+                        </div>
+                    `;
+                });
+            }
+
+            html += `
+                    </div>
+                </div>
+            `;
         }
 
         // Top Tracks section
@@ -1264,6 +1325,12 @@
 
     async function openArtistDetail(uri) {
         const id = uri.split(':')[2];
+
+        // Reset modal header first to prevent showing old data
+        dom.playlistDetailTitle.textContent = 'Artista';
+        dom.playlistDetailImg.src = '';
+        dom.playlistDetailName.textContent = 'Caricamento...';
+        dom.playlistDetailOwner.textContent = '';
 
         // Show modal with loading state
         dom.playlistDetailModal.classList.add('active');
@@ -1494,6 +1561,12 @@
     async function openPlaylistDetail(uri) {
         const type = uri.includes(':playlist:') ? 'playlist' : 'album';
         const id = uri.split(':')[2];
+
+        // Reset modal header first to prevent showing old data
+        dom.playlistDetailTitle.textContent = type === 'playlist' ? 'Playlist' : 'Album';
+        dom.playlistDetailImg.src = '';
+        dom.playlistDetailName.textContent = 'Caricamento...';
+        dom.playlistDetailOwner.textContent = '';
 
         // Show modal with loading state
         dom.playlistDetailModal.classList.add('active');
@@ -1922,6 +1995,64 @@
         dom.contextMenu.addEventListener('click', function (e) {
             const item = e.target.closest('.context-item');
             if (item) handleContextAction(item.dataset.action);
+        });
+        // Home content click delegation
+        dom.homeContent.addEventListener('click', function (e) {
+            const card = e.target.closest('.home-card');
+            if (!card) return;
+
+            const uri = card.dataset.uri;
+            if (!uri) return;
+
+            if (uri.startsWith('spotify:playlist:') || uri.startsWith('spotify:album:')) {
+                openPlaylistDetail(uri);
+            } else if (uri.startsWith('spotify:artist:')) {
+                openArtistDetail(uri);
+            } else if (uri.startsWith('spotify:track:')) {
+                // Check if it's a playback click (if we implement direct play for tracks)
+                playContent(uri);
+            }
+        });
+
+        // Search Results interaction
+        dom.searchResults.addEventListener('click', function (e) {
+            const item = e.target.closest('[data-uri]');
+            if (!item) return;
+            const uri = item.dataset.uri;
+            if (!uri) return;
+
+            if (uri.startsWith('spotify:track:')) {
+                playContent(uri);
+            } else if (uri.startsWith('spotify:playlist:') || uri.startsWith('spotify:album:')) {
+                openPlaylistDetail(uri);
+            } else if (uri.startsWith('spotify:artist:')) {
+                openArtistDetail(uri);
+            }
+        });
+
+        // Library interaction
+        dom.libraryList.addEventListener('click', function (e) {
+            const item = e.target.closest('.library-item');
+            if (!item) return;
+            const uri = item.dataset.uri;
+            if (!uri) return;
+
+            if (uri === 'spotify:collection:tracks' || uri.startsWith('spotify:playlist:') || uri.startsWith('spotify:album:')) {
+                openPlaylistDetail(uri);
+            } else if (uri.startsWith('spotify:artist:')) {
+                openArtistDetail(uri);
+            }
+        });
+
+        // Playlist/Album/Artist track selection
+        dom.playlistTrackList.addEventListener('click', function (e) {
+            const item = e.target.closest('.playlist-track-item, .artist-track-item');
+            if (!item) return;
+
+            // Check for explicit index (playlist/album/artist context)
+            if (item.dataset.index !== undefined) {
+                playPlaylistFromTrack(parseInt(item.dataset.index));
+            }
         });
 
         document.addEventListener('click', function (e) {

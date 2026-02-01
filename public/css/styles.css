@@ -9,7 +9,6 @@
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
-    touch-action: manipulation;
 }
 
 :root {
@@ -39,6 +38,50 @@ body {
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
     font-size: 16px;
+}
+
+/* Hide all scrollbars for native app feel */
+* {
+    scrollbar-width: none;
+    /* Firefox */
+    -ms-overflow-style: none;
+    /* IE/Edge */
+}
+
+*::-webkit-scrollbar {
+    display: none;
+    /* Chrome/Safari/Opera */
+}
+
+/* Touch scrolling fix - vertical scroll containers */
+.search-results,
+.library-list,
+.playlist-track-list,
+.device-list,
+.home-content,
+.modal-body {
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+
+/* Touch scrolling fix - horizontal scroll containers */
+.home-scroll-container,
+.artist-scroll-container {
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+}
+
+/* GPU acceleration for smoother animations */
+.control-btn,
+.nav-tab,
+.track-item,
+.library-item,
+.home-card,
+.search-result-item {
+    will-change: transform;
+    transform: translateZ(0);
 }
 
 /* ============================================
@@ -1249,6 +1292,13 @@ body {
     flex-direction: column;
 }
 
+.playlist-detail-modal .modal-body {
+    flex: 1;
+    max-height: none;
+    overflow-y: auto;
+    padding: 0;
+}
+
 .modal-back {
     background: none;
     border: none;
@@ -1360,9 +1410,8 @@ body {
 }
 
 .playlist-track-list {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
+    width: 100%;
+    /* Let modal-body handle scrolling */
 }
 
 .playlist-track-item {
