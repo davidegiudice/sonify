@@ -28,6 +28,8 @@ const CONFIG = {
             'user-library-read',
             'user-library-modify',
             'user-follow-read',
+            'user-read-recently-played',
+            'user-top-read',
             'streaming'
         ].join(' ')
     }

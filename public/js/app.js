@@ -57,6 +57,13 @@
             owner: '',
             tracks: [],
             shuffleEnabled: false
+        },
+        // Home content
+        home: {
+            featured: [],
+            recentlyPlayed: [],
+            newReleases: [],
+            loaded: false
         }
     };
 
@@ -112,6 +119,8 @@
         dom.libraryFilters = document.getElementById('libraryFilters');
         dom.librarySearchInput = document.getElementById('librarySearchInput');
         dom.libraryKeyboardBtn = document.getElementById('libraryKeyboardBtn');
+
+        dom.homeContent = document.getElementById('homeContent');
 
         dom.playlistModal = document.getElementById('playlistModal');
         dom.playlistModalClose = document.getElementById('playlistModalClose');
@@ -965,6 +974,203 @@
     }
 
     // ============================================
+    // HOME
+    // ============================================
+
+    async function loadHomeContent() {
+        if (!dom.homeContent) return;
+
+        dom.homeContent.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+
+        try {
+            // Fetch user's personalized data
+            const [recentRes, topArtistsRes, topTracksRes] = await Promise.all([
+                fetch('/api/spotify/me/player/recently-played?limit=20'),
+                fetch('/api/spotify/me/top/artists?limit=10&time_range=short_term'),
+                fetch('/api/spotify/me/top/tracks?limit=10&time_range=short_term')
+            ]);
+
+            // Parse responses
+            state.home.recentlyPlayed = [];
+            state.home.topArtists = [];
+            state.home.topTracks = [];
+            state.home.recommendations = [];
+
+            // Recently played albums
+            if (recentRes.ok) {
+                const recentData = await recentRes.json();
+                const seen = new Set();
+                state.home.recentlyPlayed = (recentData.items || [])
+                    .filter(item => {
+                        if (!item.track?.album) return false;
+                        const key = item.track.album.uri;
+                        if (seen.has(key)) return false;
+                        seen.add(key);
+                        return true;
+                    })
+                    .slice(0, 10)
+                    .map(item => item.track.album);
+            }
+
+            // Top artists
+            if (topArtistsRes.ok) {
+                const artistsData = await topArtistsRes.json();
+                state.home.topArtists = (artistsData.items || []).filter(a => a !== null);
+            }
+
+            // Top tracks
+            if (topTracksRes.ok) {
+                const tracksData = await topTracksRes.json();
+                state.home.topTracks = (tracksData.items || []).filter(t => t !== null);
+            }
+
+            // Get recommendations based on top artists (if available)
+            if (state.home.topArtists.length > 0) {
+                const seedArtists = state.home.topArtists.slice(0, 5).map(a => a.id).join(',');
+                const recsRes = await fetch(`/api/spotify/recommendations?seed_artists=${seedArtists}&limit=10`);
+                if (recsRes.ok) {
+                    const recsData = await recsRes.json();
+                    state.home.recommendations = (recsData.tracks || []).filter(t => t !== null);
+                }
+            }
+
+            state.home.loaded = true;
+            renderHomeContent();
+
+        } catch (err) {
+            console.error('Error loading home content:', err);
+            dom.homeContent.innerHTML = '<div class="empty-state">Errore nel caricamento</div>';
+        }
+    }
+
+    function renderHomeContent() {
+        let html = '';
+
+        // Recently Played section
+        if (state.home.recentlyPlayed.length > 0) {
+            html += '<div class="home-section">';
+            html += '<div class="home-section-title">Ascoltati di recente</div>';
+            html += '<div class="home-scroll-container">';
+            state.home.recentlyPlayed.forEach(function (album) {
+                const img = album.images && album.images[0] ? album.images[0].url : '';
+                const artist = album.artists && album.artists[0] ? album.artists[0].name : '';
+                html += '<div class="home-card" data-uri="' + album.uri + '">' +
+                    '<img class="home-card-img" src="' + img + '" alt="">' +
+                    '<div class="home-card-name">' + escapeHtml(album.name) + '</div>' +
+                    '<div class="home-card-sub">' + escapeHtml(artist) + '</div>' +
+                    '</div>';
+            });
+            html += '</div></div>';
+        }
+
+        // Top Artists section
+        if (state.home.topArtists && state.home.topArtists.length > 0) {
+            html += '<div class="home-section">';
+            html += '<div class="home-section-title">I tuoi artisti preferiti</div>';
+            html += '<div class="home-scroll-container">';
+            state.home.topArtists.forEach(function (artist) {
+                const img = artist.images && artist.images[0] ? artist.images[0].url : '';
+                html += '<div class="home-card home-card-artist" data-uri="' + artist.uri + '">' +
+                    '<img class="home-card-img home-card-img-round" src="' + img + '" alt="">' +
+                    '<div class="home-card-name">' + escapeHtml(artist.name) + '</div>' +
+                    '<div class="home-card-sub">Artista</div>' +
+                    '</div>';
+            });
+            html += '</div></div>';
+        }
+
+        // Recommendations section
+        if (state.home.recommendations && state.home.recommendations.length > 0) {
+            html += '<div class="home-section">';
+            html += '<div class="home-section-title">Consigliati per te</div>';
+            html += '<div class="home-scroll-container">';
+            state.home.recommendations.forEach(function (track) {
+                const img = track.album?.images?.[0]?.url || '';
+                const artist = track.artists && track.artists[0] ? track.artists[0].name : '';
+                html += '<div class="home-card" data-uri="' + track.uri + '" data-track="true">' +
+                    '<img class="home-card-img" src="' + img + '" alt="">' +
+                    '<div class="home-card-name">' + escapeHtml(track.name) + '</div>' +
+                    '<div class="home-card-sub">' + escapeHtml(artist) + '</div>' +
+                    '</div>';
+            });
+            html += '</div></div>';
+        }
+
+        // Top Tracks section
+        if (state.home.topTracks && state.home.topTracks.length > 0) {
+            html += '<div class="home-section">';
+            html += '<div class="home-section-title">I tuoi brani preferiti</div>';
+            html += '<div class="home-scroll-container">';
+            state.home.topTracks.forEach(function (track) {
+                const img = track.album?.images?.[0]?.url || '';
+                const artist = track.artists && track.artists[0] ? track.artists[0].name : '';
+                html += '<div class="home-card" data-uri="' + track.uri + '" data-track="true">' +
+                    '<img class="home-card-img" src="' + img + '" alt="">' +
+                    '<div class="home-card-name">' + escapeHtml(track.name) + '</div>' +
+                    '<div class="home-card-sub">' + escapeHtml(artist) + '</div>' +
+                    '</div>';
+            });
+            html += '</div></div>';
+        }
+
+        // Featured Playlists section
+        if (state.home.featured.length > 0) {
+            html += '<div class="home-section">';
+            html += '<div class="home-section-title">Playlist in evidenza</div>';
+            html += '<div class="home-scroll-container">';
+            state.home.featured.forEach(function (playlist) {
+                const img = playlist.images && playlist.images[0] ? playlist.images[0].url : '';
+                html += '<div class="home-card" data-uri="' + playlist.uri + '">' +
+                    '<img class="home-card-img" src="' + img + '" alt="">' +
+                    '<div class="home-card-name">' + escapeHtml(playlist.name) + '</div>' +
+                    '<div class="home-card-sub">' + escapeHtml(playlist.description || playlist.owner?.display_name || '') + '</div>' +
+                    '</div>';
+            });
+            html += '</div></div>';
+        }
+
+        // New Releases section
+        if (state.home.newReleases.length > 0) {
+            html += '<div class="home-section">';
+            html += '<div class="home-section-title">Nuove uscite</div>';
+            html += '<div class="home-scroll-container">';
+            state.home.newReleases.forEach(function (album) {
+                const img = album.images && album.images[0] ? album.images[0].url : '';
+                const artist = album.artists && album.artists[0] ? album.artists[0].name : '';
+                html += '<div class="home-card" data-uri="' + album.uri + '">' +
+                    '<img class="home-card-img" src="' + img + '" alt="">' +
+                    '<div class="home-card-name">' + escapeHtml(album.name) + '</div>' +
+                    '<div class="home-card-sub">' + escapeHtml(artist) + '</div>' +
+                    '</div>';
+            });
+            html += '</div></div>';
+        }
+
+        if (html === '') {
+            html = '<div class="empty-state">Nessun contenuto disponibile</div>';
+        }
+
+        dom.homeContent.innerHTML = html;
+
+        // Add click handlers
+        dom.homeContent.querySelectorAll('.home-card').forEach(function (el) {
+            el.addEventListener('click', function () {
+                const uri = el.dataset.uri;
+                const isTrack = el.dataset.track === 'true';
+
+                if (isTrack) {
+                    // Play track directly
+                    playTrack(uri);
+                } else if (uri.includes(':album:') || uri.includes(':playlist:')) {
+                    openPlaylistDetail(uri);
+                } else if (uri.includes(':artist:')) {
+                    openArtistDetail(uri);
+                }
+            });
+        });
+    }
+
+    // ============================================
     // LIBRARY
     // ============================================
 
@@ -1087,7 +1293,8 @@
                 const playlistRes = await fetch(`/api/spotify/search?q=${encodeURIComponent(artist.name)}&type=playlist&limit=10`);
                 if (playlistRes.ok) {
                     const playlistData = await playlistRes.json();
-                    relatedPlaylists = playlistData.playlists?.items || [];
+                    // Filter out null items from search results
+                    relatedPlaylists = (playlistData.playlists?.items || []).filter(p => p !== null);
                 }
             } catch (e) { /* ignore playlist search errors */ }
 
@@ -1222,10 +1429,11 @@
                     '</div>';
                 html += '<div class="artist-scroll-container">';
                 playlists.slice(0, 10).forEach(function (playlist) {
+                    if (!playlist) return;
                     const img = playlist.images && playlist.images[0] ? playlist.images[0].url : '';
                     html += '<div class="artist-album-card" data-uri="' + playlist.uri + '">' +
                         '<img class="artist-album-img" src="' + img + '" alt="">' +
-                        '<div class="artist-album-name">' + escapeHtml(playlist.name) + '</div>' +
+                        '<div class="artist-album-name">' + escapeHtml(playlist.name || '') + '</div>' +
                         '<div class="artist-album-year">' + escapeHtml(playlist.owner?.display_name || '') + '</div>' +
                         '</div>';
                 });
@@ -1593,6 +1801,11 @@
         dom.tabContents.forEach(function (content) {
             content.classList.toggle('active', content.id === 'tab-' + tabId);
         });
+
+        // Load home content on first view
+        if (tabId === 'home' && !state.home.loaded) {
+            loadHomeContent();
+        }
 
         hideKeyboard();
     }
